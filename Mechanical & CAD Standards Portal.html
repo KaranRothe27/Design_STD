@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mechanical &amp; CAD Standards Portal</title>
+<meta name="claude:search" content="A searchable, filterable reference library of mechanical and CAD drafting standards (GD&T, drawing practices, tolerancing, materials, fasteners, welding). Filter by category or status, search by code or keyword, and expand any entry for scope details. Looks like an internal engineering knowledge-base / standards catalog.">
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e2229; --border:#2a2f3a;
+    --text:#e8eaed; --sub:#9aa3b2; --accent:#5b8cff; --accent2:#7fd4a8;
+    --warn:#e0a857; --bad:#e2685f; --radius:10px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f5f6f8; --panel:#ffffff; --panel2:#f0f1f4; --border:#dde1e8;
+      --text:#1a1d24; --sub:#5b6472; --accent:#3660d6; --accent2:#2a9460; --warn:#a9710f; --bad:#c13f35; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+  .hero{padding:32px 24px 20px;max-width:1100px;margin:0 auto;}
+  .hero h1{font-size:1.6rem;margin:0 0 6px;letter-spacing:-0.01em;}
+  .hero p{color:var(--sub);margin:0;font-size:0.95rem;max-width:640px;line-height:1.5;}
+  .badge-row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  .stat{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:8px 14px;font-size:0.8rem;color:var(--sub);}
+  .stat b{color:var(--text);font-size:1rem;display:block;}
+</style>
+<div class="hero">
+  <h1>Mechanical &amp; CAD Standards Portal</h1>
+  <p>A working reference library of the drafting, dimensioning, and materials standards most relevant to mechanical and CAD engineering. Search, filter, and expand any entry for scope and usage notes.</p>
+  <div class="badge-row" id="statRow"></div>
+</div>
+
+<style>
+  .controls{max-width:1100px;margin:0 auto;padding:0 24px 8px;position:sticky;top:0;background:var(--bg);z-index:5;padding-top:8px;}
+  .search-wrap{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  #searchInput{flex:1;min-width:220px;background:var(--panel);border:1px solid var(--border);color:var(--text);
+    padding:10px 14px;border-radius:var(--radius);font-size:0.95rem;outline:none;}
+  #searchInput:focus{border-color:var(--accent);}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  .chip{border:1px solid var(--border);background:var(--panel);color:var(--sub);padding:6px 12px;border-radius:999px;
+    font-size:0.8rem;cursor:pointer;user-select:none;transition:background .15s,color .15s,border-color .15s;}
+  .chip:hover{border-color:var(--accent);}
+  .chip.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .status-chips{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+  .schip{font-size:0.75rem;padding:5px 10px;border-radius:999px;border:1px solid var(--border);color:var(--sub);cursor:pointer;background:var(--panel);}
+  .schip.active[data-status="active"]{background:var(--accent2);border-color:var(--accent2);color:#06281a;}
+  .schip.active[data-status="superseded"]{background:var(--warn);border-color:var(--warn);color:#2a1c04;}
+  .schip.active[data-status="draft"]{background:var(--bad);border-color:var(--bad);color:#2a0908;}
+</style>
+<div class="controls">
+  <div class="search-wrap">
+    <input id="searchInput" type="text" placeholder="Search by code, title, or keyword (e.g. 'GD&T', 'Y14.5', 'surface finish')" autocomplete="off">
+  </div>
+  <div class="chips" id="categoryChips"></div>
+  <div class="status-chips" id="statusChips"></div>
+</div>
+
+<style>
+  .list{max-width:1100px;margin:0 auto;padding:12px 24px 60px;display:flex;flex-direction:column;gap:10px;}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+  .card-head{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;}
+  .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:0.85rem;color:var(--accent);
+    background:var(--panel2);padding:3px 8px;border-radius:6px;white-space:nowrap;}
+  .title-block{flex:1;min-width:0;}
+  .title{font-weight:600;font-size:0.95rem;}
+  .org{color:var(--sub);font-size:0.78rem;margin-top:2px;}
+  .tag{font-size:0.7rem;padding:3px 9px;border-radius:999px;white-space:nowrap;border:1px solid var(--border);}
+  .tag.active{color:var(--accent2);border-color:var(--accent2);}
+  .tag.superseded{color:var(--warn);border-color:var(--warn);}
+  .tag.draft{color:var(--bad);border-color:var(--bad);}
+  .chevron{color:var(--sub);transition:transform .15s;flex-shrink:0;}
+  .card.open .chevron{transform:rotate(90deg);}
+  .card-body{max-height:0;overflow:hidden;transition:max-height .2s ease;border-top:1px solid transparent;}
+  .card.open .card-body{max-height:400px;border-top:1px solid var(--border);}
+  .card-body-inner{padding:14px 16px 18px;color:var(--sub);font-size:0.88rem;line-height:1.55;}
+  .card-body-inner b{color:var(--text);}
+  .empty{color:var(--sub);text-align:center;padding:40px 0;font-size:0.9rem;}
+  .cat-pill{display:inline-block;margin-top:8px;font-size:0.72rem;color:var(--sub);background:var(--panel2);padding:2px 8px;border-radius:6px;}
+</style>
+<div class="list" id="list"></div>
+
+<script>
+const STANDARDS = [
+  {code:"ASME Y14.5", title:"Dimensioning and Tolerancing (GD&T)", org:"ASME", category:"GD&T & Tolerancing", status:"active",
+   scope:"Defines geometric dimensioning and tolerancing symbols, rules, and datum reference frames used on engineering drawings and in model-based definition. The core GD&T standard used across US mechanical industry.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.5+standard"},
+  {code:"ASME Y14.41", title:"Digital Product Definition Data Practices", org:"ASME", category:"Model-Based Definition", status:"active",
+   scope:"Governs model-based definition (MBD): annotating 3D CAD models directly with dimensions, tolerances, and notes in place of 2D drawings.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.41+standard"},
+  {code:"ISO 1101", title:"Geometrical Tolerancing", org:"ISO", category:"GD&T & Tolerancing", status:"active",
+   scope:"ISO equivalent/counterpart to ASME Y14.5 for geometrical product specification (GPS) — tolerances of form, orientation, location, and runout.",
+   isoLink:"https://www.iso.org/search.html?q=1101"},
+  {code:"ASME Y14.100", title:"Engineering Drawing Practices", org:"ASME", category:"Drawing Practices", status:"active",
+   scope:"General practices for preparing and revising engineering drawings: title blocks, revision history, zoning, and drawing formats.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.100+standard"},
+  {code:"ASME Y14.24", title:"Types and Applications of Engineering Drawings", org:"ASME", category:"Drawing Practices", status:"active",
+   scope:"Defines drawing types — detail, assembly, installation, tabulated — and when each is appropriate.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.24+standard"},
+  {code:"ISO 128", title:"Technical Drawings — General Principles of Presentation", org:"ISO", category:"Drawing Practices", status:"active",
+   scope:"Line types, views, and general presentation conventions for technical drawings, including first-angle projection as used outside North America.",
+   isoLink:"https://www.iso.org/search.html?q=128"},
+  {code:"ASME Y14.3", title:"Orthographic and Pictorial Views", org:"ASME", category:"Drawing Practices", status:"active",
+   scope:"Covers multiview projection (third-angle, standard in the US), auxiliary views, and section view conventions.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.3+standard"},
+  {code:"ASME Y14.2", title:"Line Conventions and Lettering", org:"ASME", category:"Drawing Practices", status:"active",
+   scope:"Standardizes line types (visible, hidden, center, phantom) and lettering style/height for drawing legibility.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.2+standard"},
+  {code:"ASME Y14.36", title:"Surface Texture Symbols", org:"ASME", category:"Surface Finish", status:"active",
+   scope:"Symbols and placement rules for specifying surface roughness, lay, and waviness on drawings.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.36+standard"},
+  {code:"ASME B46.1", title:"Surface Texture (Surface Roughness, Waviness, and Lay)", org:"ASME", category:"Surface Finish", status:"active",
+   scope:"Defines measurement parameters (Ra, Rz, etc.) and methods for quantifying surface texture.",
+   isoLink:"https://www.google.com/search?q=ASME+B46.1+standard"},
+  {code:"ISO 4287", title:"Surface Texture: Profile Method — Terms, Definitions and Parameters", org:"ISO", category:"Surface Finish", status:"superseded",
+   scope:"Historic ISO surface-texture parameter definitions; largely superseded by ISO 21920 series but still widely referenced in legacy drawings.",
+   isoLink:"https://www.iso.org/search.html?q=4287"},
+  {code:"ASME B1.1", title:"Unified Inch Screw Threads (UN and UNR)", org:"ASME", category:"Threads & Fasteners", status:"active",
+   scope:"Thread form, series, and class of fit for inch-based UN/UNR threads used on fasteners and tapped holes.",
+   isoLink:"https://www.google.com/search?q=ASME+B1.1+standard"},
+  {code:"ISO 68-1", title:"ISO General Purpose Screw Threads — Basic Profile", org:"ISO", category:"Threads & Fasteners", status:"active",
+   scope:"Defines the metric (M-profile) screw thread form, the metric counterpart to ASME B1.1.",
+   isoLink:"https://www.iso.org/search.html?q=68-1"},
+  {code:"ASME B18.2.1", title:"Square and Hex Bolts and Screws (Inch Series)", org:"ASME", category:"Threads & Fasteners", status:"active",
+   scope:"Dimensional standard for inch-series hex/square bolt heads, covering head geometry and tolerances for fastener selection.",
+   isoLink:"https://www.google.com/search?q=ASME+B18.2.1+standard"},
+  {code:"AWS D1.1", title:"Structural Welding Code — Steel", org:"AWS", category:"Welding", status:"active",
+   scope:"Qualification of welding procedures and welders, and acceptance criteria for structural steel welds.",
+   isoLink:"https://www.google.com/search?q=AWS+D1.1+standard"},
+  {code:"ASME Y14.6", title:"Screw Thread Representation", org:"ASME", category:"Drawing Practices", status:"active",
+   scope:"Simplified and schematic conventions for showing threads on drawings without drawing the full helix.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.6+standard"},
+  {code:"ASTM A36", title:"Standard Specification for Carbon Structural Steel", org:"ASTM", category:"Materials", status:"active",
+   scope:"Chemical composition and mechanical property requirements for general-purpose structural carbon steel (A36).",
+   isoLink:"https://www.google.com/search?q=ASTM+A36+standard"},
+  {code:"ASTM A240", title:"Standard Specification for Chromium/Chromium-Nickel Stainless Steel Plate", org:"ASTM", category:"Materials", status:"active",
+   scope:"Covers stainless steel plate, sheet, and strip for pressure vessels and general structural use.",
+   isoLink:"https://www.google.com/search?q=ASTM+A240+standard"},
+  {code:"AMS 4911", title:"Titanium Alloy Sheet, Strip, and Plate (Ti-6Al-4V)", org:"SAE", category:"Materials", status:"active",
+   scope:"Aerospace-grade material specification for Ti-6Al-4V titanium alloy, common in aerospace and high-performance CAD designs.",
+   isoLink:"https://www.google.com/search?q=AMS+4911+standard"},
+  {code:"ASME Y14.38", title:"Abbreviations and Acronyms for Use on Drawings", org:"ASME", category:"Units & Symbols", status:"active",
+   scope:"Standardized abbreviations (e.g., DIA, TYP, REF) to keep drawing callouts unambiguous across organizations.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.38+standard"},
+  {code:"ISO 80000", title:"Quantities and Units", org:"ISO", category:"Units & Symbols", status:"active",
+   scope:"SI unit definitions, symbols, and quantity notation used across engineering calculations and specs.",
+   isoLink:"https://www.iso.org/search.html?q=80000"},
+  {code:"ASME Y14.5.1", title:"Mathematical Definition of Dimensioning and Tolerancing Principles", org:"ASME", category:"GD&T & Tolerancing", status:"draft",
+   scope:"Provides mathematical (algorithmic) definitions of Y14.5 tolerance zones for CAD/CAM software implementation. Revision in progress at time of writing.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.5.1+standard"},
+  {code:"ASME Y14.34", title:"Associated Lists", org:"ASME", category:"Drawing Practices", status:"active",
+   scope:"Standardizes parts lists, tabulated drawings, and reference data lists associated with assembly drawings.",
+   isoLink:"https://www.google.com/search?q=ASME+Y14.34+standard"},
+  {code:"ISO 2768-1", title:"General Tolerances — Linear and Angular Dimensions", org:"ISO", category:"GD&T & Tolerancing", status:"active",
+   scope:"Defines default tolerance classes (fine, medium, coarse, very coarse) applied to dimensions not individually toleranced on a drawing.",
+   isoLink:"https://www.iso.org/search.html?q=2768-1"},
+  {code:"ISO 2768-2", title:"General Tolerances — Geometrical Tolerances for Features Without Individual Tolerance Indications", org:"ISO", category:"GD&T & Tolerancing", status:"active",
+   scope:"Companion to ISO 2768-1; sets default straightness, flatness, perpendicularity, symmetry, and runout tolerances when none are called out.",
+   isoLink:"https://www.iso.org/search.html?q=2768-2"},
+  {code:"ISO 286-1", title:"ISO Code System for Tolerances on Linear Sizes — Basis of Tolerances, Deviations and Fits", org:"ISO", category:"GD&T & Tolerancing", status:"active",
+   scope:"Defines the IT grade system and hole/shaft tolerance classes (e.g. H7/g6) used to specify fits between mating parts.",
+   isoLink:"https://www.iso.org/search.html?q=286-1"},
+  {code:"ISO 8015", title:"Geometrical Product Specifications (GPS) — Fundamentals", org:"ISO", category:"GD&T & Tolerancing", status:"active",
+   scope:"Establishes the fundamental GPS principles of independency and invocation that underpin how ISO tolerancing standards are interpreted together.",
+   isoLink:"https://www.iso.org/search.html?q=8015"},
+  {code:"ISO 5459", title:"GPS — Geometrical Tolerancing — Datums and Datum Systems", org:"ISO", category:"GD&T & Tolerancing", status:"active",
+   scope:"Defines datum features, datum targets, and datum reference frames for geometrical tolerancing, the ISO counterpart to ASME Y14.5 datum rules.",
+   isoLink:"https://www.iso.org/search.html?q=5459"},
+  {code:"ISO 129-1", title:"Technical Drawings — Indication of Dimensions and Tolerances — General Principles", org:"ISO", category:"Drawing Practices", status:"active",
+   scope:"Rules for placing dimension lines, extension lines, and tolerance indications consistently on technical drawings.",
+   isoLink:"https://www.iso.org/search.html?q=129-1"},
+  {code:"ISO 21920-2", title:"GPS — Surface Texture: Profile — Part 2: Terms, Definitions and Surface Texture Parameters", org:"ISO", category:"Surface Finish", status:"active",
+   scope:"Current ISO surface-texture parameter standard, superseding ISO 4287, defining Ra, Rz, and related roughness/waviness parameters.",
+   isoLink:"https://www.iso.org/search.html?q=21920-2"},
+  {code:"ISO 1302", title:"GPS — Indication of Surface Texture in Technical Product Documentation", org:"ISO", category:"Surface Finish", status:"superseded",
+   scope:"Historic standard for surface-texture symbol indication on drawings; being phased out in favor of ISO 21920-3.",
+   isoLink:"https://www.iso.org/search.html?q=1302"},
+  {code:"ISO 6410-1", title:"Technical Drawings — Screw Threads and Threaded Parts — General Conventions", org:"ISO", category:"Threads & Fasteners", status:"active",
+   scope:"ISO conventions for representing threads, threaded parts, and thread inserts on technical drawings.",
+   isoLink:"https://www.iso.org/search.html?q=6410-1"},
+  {code:"ISO 898-1", title:"Mechanical Properties of Fasteners — Bolts, Screws and Studs", org:"ISO", category:"Threads & Fasteners", status:"active",
+   scope:"Property classes (e.g. 8.8, 10.9, 12.9) defining strength grades for steel bolts, screws, and studs made of carbon/alloy steel.",
+   isoLink:"https://www.iso.org/search.html?q=898-1"},
+  {code:"ISO 9001", title:"Quality Management Systems — Requirements", org:"ISO", category:"Units & Symbols", status:"active",
+   scope:"Widely referenced quality-management framework; often cited on drawings and supplier documentation as a certification requirement.",
+   isoLink:"https://www.iso.org/search.html?q=9001"},
+  {code:"ISO 611:2003", title:"Road Vehicles — Braking of Automotive Vehicles and Their Trailers — Vocabulary", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Defines braking-system terminology and definitions for pneumatic/hydraulic brake components. High relevance for vehicle braking work; verify applicable vehicle category before use.",
+   isoLink:"https://www.iso.org/standard/28733.html", pdfNote:"Public preview PDF available (limited preview; not the full standard)."},
+  {code:"ISO 7635:2006", title:"Road Vehicles — Air and Air/Hydraulic Braking Systems — Test Procedures", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Test procedures for air and air-over-hydraulic braking systems, including those with electronic control functions. Check vehicle categories and exclusions in the official scope.",
+   isoLink:"https://www.iso.org/standard/36970.html", pdfNote:"Public preview PDF available (limited preview; not the full standard)."},
+  {code:"ISO 6597:2005", title:"Road Vehicles — Hydraulic Braking Systems — Test Procedures", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Test procedures for hydraulic braking systems, including those with electronic control, for motor vehicles. Confirm current edition/status before design release.",
+   isoLink:"https://www.iso.org/standard/36969.html", pdfNote:"Public preview PDF available (limited preview; not the full standard)."},
+  {code:"ISO 12161:2006", title:"Road Vehicles — Endurance Braking Systems — Test Procedures", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Endurance test procedures for braking systems of motor vehicles and towed vehicles for specified vehicle categories. Scope excludes several light vehicle categories.",
+   isoLink:"https://www.iso.org/standard/33465.html", pdfNote:"No verified direct public PDF — official preview/purchase page only."},
+  {code:"ISO 21069-1:2004", title:"Roller Brake Tester — Part 1: Pneumatic Braking Systems (>3.5t)", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Roller brake test procedure for pneumatic braking systems on vehicles over 3.5t. A vehicle-level test method, not a component design specification.",
+   isoLink:"https://www.iso.org/standard/41338.html", pdfNote:"Public preview PDF available (limited preview; not the full standard)."},
+  {code:"ISO 21069-2:2008", title:"Roller Brake Tester — Part 2: Air-Over-Hydraulic and Hydraulic Braking Systems (>3.5t)", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Roller brake test procedure for air-over-hydraulic and purely hydraulic braking systems on vehicles over 3.5t. Verify exact vehicle applicability.",
+   isoLink:"https://www.iso.org/standard/41339.html", pdfNote:"No verified direct public PDF — official preview/purchase page only."},
+  {code:"ISO 21995:2008", title:"Air Braking Systems — Reference Values via Roller Brake Tester (>3.5t)", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Acquisition and use of reference values for air-brake testing on vehicles over 3.5t. A test/inspection reference standard, not a part drawing standard.",
+   isoLink:"https://www.iso.org/standard/40589.html", pdfNote:"Public preview PDF available (limited preview; not the full standard)."},
+  {code:"ISO 26865:2009", title:"Brake Lining Friction Materials — Performance Test Procedure (Commercial Vehicles, Air Brakes)", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Standard performance test procedure for brake lining friction materials on commercial vehicles with air brakes. Listed as to be revised — check current edition before use.",
+   isoLink:"https://www.iso.org/standard/43846.html", pdfNote:"No verified direct public PDF — official preview/purchase page only."},
+  {code:"ISO 16750-3:2023", title:"Environmental Conditions and Testing for Automotive E/E Equipment — Part 3: Mechanical Loads", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Mechanical-load environmental conditions and tests for automotive electrical/electronic equipment, including brake control units, sensors and E/E components.",
+   isoLink:"https://www.iso.org/standard/77579.html", pdfNote:"BS ISO public preview PDF available (limited preview; not the full standard)."},
+  {code:"ISO 26262-1:2018", title:"Road Vehicles — Functional Safety — Part 1: Vocabulary", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Vocabulary for automotive functional safety, relevant to safety-related E/E brake systems and controls. Expected replacement by a draft revision — consult applicable parts.",
+   isoLink:"https://www.iso.org/standard/68383.html", pdfNote:"Public preview PDF available (limited preview; not the full standard)."},
+  {code:"ISO 21448:2022", title:"Road Vehicles — Safety of the Intended Functionality (SOTIF)", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"SOTIF framework for safety of the intended functionality; applies to advanced E/E brake or driver-assistance functions where in scope. Not a general mechanical component design standard.",
+   isoLink:"https://www.iso.org/standard/77490.html", pdfNote:"Public preview PDF available (limited preview; not the full standard)."},
+  {code:"ISO 8855:2011", title:"Road Vehicles — Vehicle Dynamics and Road-Holding Ability — Vocabulary", org:"ISO", category:"Vehicle Braking Systems", status:"active",
+   scope:"Vehicle dynamics and road-holding terminology for the vehicle-level brake/dynamics interface. A terminology standard, not a component acceptance specification.",
+   isoLink:"https://www.iso.org/standard/51180.html", pdfNote:"Public preview PDF available (limited preview; not the full standard)."}
+];
+
+const CATEGORIES = [...new Set(STANDARDS.map(s=>s.category))].sort();
+let activeCategory = "All";
+let activeStatuses = new Set();
+let query = "";
+
+function statCounts(){
+  const counts = {active:0, superseded:0, draft:0};
+  STANDARDS.forEach(s=>counts[s.status]++);
+  return counts;
+}
+
+function renderStats(){
+  const c = statCounts();
+  document.getElementById('statRow').innerHTML = `
+    <div class="stat"><b>${STANDARDS.length}</b>Standards tracked</div>
+    <div class="stat"><b>${CATEGORIES.length}</b>Categories</div>
+    <div class="stat"><b>${c.active}</b>Active</div>
+    <div class="stat"><b>${c.draft}</b>Draft / in review</div>
+  `;
+}
+
+function renderChips(){
+  const wrap = document.getElementById('categoryChips');
+  const all = ["All", ...CATEGORIES];
+  wrap.innerHTML = all.map(cat =>
+    `<div class="chip ${cat===activeCategory?'active':''}" data-cat="${cat}">${cat}</div>`
+  ).join('');
+  wrap.querySelectorAll('.chip').forEach(el=>{
+    el.addEventListener('click', ()=>{ activeCategory = el.dataset.cat; renderChips(); renderList(); });
+  });
+
+  const swrap = document.getElementById('statusChips');
+  const statuses = [["active","Active"],["superseded","Superseded"],["draft","Draft"]];
+  swrap.innerHTML = statuses.map(([key,label])=>
+    `<div class="schip ${activeStatuses.has(key)?'active':''}" data-status="${key}">${label}</div>`
+  ).join('');
+  swrap.querySelectorAll('.schip').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const k = el.dataset.status;
+      if(activeStatuses.has(k)) activeStatuses.delete(k); else activeStatuses.add(k);
+      renderChips(); renderList();
+    });
+  });
+}
+
+function matches(s){
+  if(activeCategory !== "All" && s.category !== activeCategory) return false;
+  if(activeStatuses.size > 0 && !activeStatuses.has(s.status)) return false;
+  if(query){
+    const q = query.toLowerCase();
+    return s.code.toLowerCase().includes(q) || s.title.toLowerCase().includes(q) ||
+           s.scope.toLowerCase().includes(q) || s.category.toLowerCase().includes(q) || s.org.toLowerCase().includes(q);
+  }
+  return true;
+}
+
+function renderList(){
+  const list = document.getElementById('list');
+  const filtered = STANDARDS.filter(matches);
+  if(filtered.length === 0){
+    list.innerHTML = `<div class="empty">No standards match your filters.</div>`;
+    return;
+  }
+  list.innerHTML = filtered.map((s, i) => `
+    <div class="card" data-idx="${i}">
+      <div class="card-head">
+        <span class="code">${s.code}</span>
+        <div class="title-block">
+          <div class="title">${s.title}</div>
+          <div class="org">${s.org} &middot; <span class="cat-pill">${s.category}</span></div>
+        </div>
+        <span class="tag ${s.status}">${s.status}</span>
+        <span class="chevron">&#9656;</span>
+      </div>
+      <div class="card-body">
+        <div class="card-body-inner">
+          <b>Scope:</b> ${s.scope}
+          ${s.isoLink ? `<div style="margin-top:8px;"><b>Reference:</b> <a href="${s.isoLink}" target="_blank" rel="noopener" style="color:var(--accent);">${s.org==='ISO' ? 'Search on iso.org' : 'Look up this standard'}</a>${s.pdfNote ? ` &middot; ${s.pdfNote}` : ''}</div>` : ''}
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.card-head').forEach(head=>{
+    head.addEventListener('click', ()=>{
+      head.parentElement.classList.toggle('open');
+    });
+  });
+}
+
+document.getElementById('searchInput').addEventListener('input', (e)=>{
+  query = e.target.value;
+  renderList();
+});
+
+renderStats();
+renderChips();
+renderList();
+</script>
+</body>
+</html>
